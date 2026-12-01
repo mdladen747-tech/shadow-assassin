@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#090e14"><title>Shadow Assassin — 2D</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080d13;color:#e8edf2;font-family:system-ui,Segoe UI,sans-serif;touch-action:none}
+#wrap{position:relative;width:100%;height:100%;background:radial-gradient(ellipse at 50% 0,#1b2b3a,#080d13 68%)}
+canvas{display:block;width:100%;height:100%;image-rendering:pixelated}
+#top{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;text-shadow:0 2px 8px #000}
+.logo{font-weight:900;letter-spacing:.16em;font-size:clamp(12px,2.5vw,18px)}.sub{font-size:10px;color:#9daebc;letter-spacing:.2em;margin-top:3px}
+#stats{display:flex;gap:8px;font-size:12px} .pill{background:#111c27d9;border:1px solid #344657;border-radius:8px;padding:7px 10px}
+#hint{position:absolute;left:50%;top:20%;transform:translateX(-50%);text-align:center;font-size:clamp(12px,2.8vw,16px);color:#c7d6e2;background:#101a24c9;border:1px solid #344657;border-radius:12px;padding:10px 14px;max-width:90%;pointer-events:none}
+#menu{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#050a10c9;padding:20px}
+.panel{max-width:440px;width:100%;padding:24px;border:1px solid #3c5265;border-radius:18px;background:linear-gradient(145deg,#142230,#0a1119);box-shadow:0 20px 80px #0009;text-align:center}
+h1{margin:0 0 8px;font-size:clamp(25px,7vw,42px);letter-spacing:.08em} .gold{color:#e6b65d}
+p{color:#b5c2ce;line-height:1.5;font-size:14px}
+button{font:700 14px system-ui;color:#f3f6fa;background:#243849;border:1px solid #526a7d;border-radius:12px;padding:12px 16px;cursor:pointer;touch-action:manipulation}
+button:active{transform:scale(.96)}.primary{background:#b88a3c;color:#10151b;border-color:#e5bd70;width:100%;margin-top:8px}
+#controls{position:absolute;left:0;right:0;bottom:14px;display:flex;justify-content:space-between;align-items:flex-end;padding:0 14px;pointer-events:none}
+.cluster{display:flex;gap:10px;pointer-events:auto}.ctrl{width:clamp(48px,13vw,68px);height:clamp(48px,13vw,68px);padding:0;border-radius:50%;font-size:22px;background:#152330c9;border:1px solid #5b7184;box-shadow:0 5px 15px #0006}
+.ctrl.action{width:clamp(55px,15vw,76px);height:clamp(55px,15vw,76px);font-size:12px;border-radius:18px;background:#8f682dc9;border-color:#e0b65e}
+#fullscreen{pointer-events:auto;font-size:11px;padding:8px 10px;background:#101a24c9}
+#message{position:absolute;left:50%;top:45%;transform:translate(-50%,-50%);font-weight:900;font-size:clamp(22px,6vw,40px);letter-spacing:.12em;text-align:center;text-shadow:0 4px 18px #000}
+@media(orientation:portrait){#hint{top:23%}}
+</style></head>
+<body><div id="wrap"><canvas id="game"></canvas>
+<div id="top"><div><div class="logo">SHADOW <span class="gold">ASSASSIN</span></div><div class="sub">THE FORGOTTEN CITADEL</div></div><div id="stats"><div class="pill">◆ <span id="score">0</span>/3</div><div class="pill">♥ <span id="health">3</span></div></div></div>
+<div id="hint">Collect 3 seals. Reach the glowing exit.</div><div id="message"></div>
+<div id="controls"><div class="cluster"><button class="ctrl" id="left">◀</button><button class="ctrl" id="right">▶</button></div><div class="cluster"><button class="ctrl action" id="jump">JUMP</button><button class="ctrl action" id="attack">STRIKE</button></div></div>
+<div style="position:absolute;right:12px;top:62px"><button id="fullscreen">⛶ FULLSCREEN</button></div>
+<div id="menu"><div class="panel"><div class="sub">A SIDE-SCROLLING STEALTH ADVENTURE</div><h1>SHADOW<br><span class="gold">ASSASSIN</span></h1><p>Move across rooftops, leap over gaps, avoid the sentries, and collect the three ancient seals. Reach the beacon to escape.</p><p><b>Touch controls:</b> ◀ ▶ move · JUMP · STRIKE<br><b>Keyboard:</b> A/D or ←/→ · Space/W · J</p><button class="primary" id="start">BEGIN MISSION</button><p style="font-size:11px;margin-bottom:0">Original fan-style game · no Assassin’s Creed assets</p></div></div>
+</div>
+<script>
+(()=>{const c=document.querySelector('canvas'),ctx=c.getContext('2d'),wrap=document.querySelector('#wrap');let W=960,H=540,scale=1,cam=0,started=false,over=false,win=false,score=0,health=3,keys={},touch={},last=0;
+const world=4200,ground=430;
+const platforms=[{x:0,y:430,w:700},{x:790,y:430,w:500},{x:1380,y:430,w:500},{x:1970,y:430,w:540},{x:2600,y:430,w:480},{x:3160,y:430,w:480},{x:3720,y:430,w:480},
+{x:260,y:340,w:170},{x:520,y:280,w:150},{x:900,y:350,w:180},{x:1150,y:300,w:140},{x:1500,y:330,w:180},{x:1770,y:270,w:150},{x:2100,y:340,w:180},{x:2370,y:285,w:140},{x:2760,y:340,w:180},{x:3000,y:270,w:160},{x:3300,y:330,w:170},{x:3500,y:260,w:160},{x:3860,y:330,w:170}];
+const seals=[{x:575,y:238},{x:1810,y:228},{x:3335,y:288}].map(s=>({...s,got:false}));
+const guards=[{x:1020,y:398,lo:900,hi:1200,dir:1},{x:2210,y:398,lo:2050,hi:2440,dir:-1},{x:2860,y:398,lo:2670,hi:3020,dir:1},{x:3910,y:398,lo:3780,hi:4100,dir:-1}].map(g=>({...g,stun:0}));
+const player={x:80,y:390,vx:0,vy:0,w:28,h:40,ground:false,face:1,attack:0,inv:0};
+function resize(){const r=wrap.getBoundingClientRect();W=r.width;H=r.height;const d=Math.min(devicePixelRatio||1,2);c.width=Math.floor(W*d);c.height=Math.floor(H*d);ctx.setTransform(d,0,0,d,0,0)}window.addEventListener('resize',resize);resize();
+function reset(){player.x=80;player.y=390;player.vx=player.vy=0;score=0;health=3;seals.forEach(s=>s.got=false);guards.forEach(g=>g.stun=0);over=win=false;started=true;document.querySelector('#menu').style.display='none';document.querySelector('#message').textContent='';}
+document.querySelector('#start').onclick=reset;
+const bind=(id,k)=>{let b=document.getElementById(id);b.addEventListener('pointerdown',e=>{e.preventDefault();touch[k]=true;b.setPointerCapture?.(e.pointerId)});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>b.addEventListener(ev,e=>{e.preventDefault();touch[k]=false}))};
+bind('left','left');bind('right','right');bind('jump','jump');bind('attack','attack');
+window.addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if([' ','arrowleft','arrowright','arrowup'].includes(e.key.toLowerCase()))e.preventDefault();if(e.key==='Enter'&&(!started||over))reset()});
+window.addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+document.querySelector('#fullscreen').onclick=async()=>{try{if(!document.fullscreenElement)await wrap.requestFullscreen();else await document.exitFullscreen()}catch{}};
+function hit(a,b){return a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y}
+function update(dt){if(!started||over)return;let left=keys.a||keys.arrowleft||touch.left,right=keys.d||keys.arrowright||touch.right,jump=keys[' ']||keys.w||keys.arrowup||touch.jump;
+player.vx=(right?1:0)-(left?1:0);if(player.vx)player.face=Math.sign(player.vx);player.vx*=235;player.x+=player.vx*dt;player.x=Math.max(0,Math.min(world-player.w,player.x));
+if(jump&&player.ground){player.vy=-510;player.ground=false}player.vy+=1200*dt;let oldY=player.y;player.y+=player.vy*dt;player.ground=false;
+for(const p of platforms){if(player.vy>=0&&oldY+player.h<=p.y+8&&player.y+player.h>=p.y&&player.x+player.w>p.x&&player.x<p.x+p.w){player.y=p.y-player.h;player.vy=0;player.ground=true}}
+if(player.y>H+300){hurt();player.y=350;player.vy=0}
+if(player.attack>0)player.attack-=dt;if((keys.j||touch.attack)&&player.attack<=0){player.attack=.28;keys.j=false;touch.attack=false;guards.forEach(g=>{if(!g.stun&&Math.abs((g.x+14)-(player.x+14))<75&&Math.abs(g.y-player.y)<70&&player.face*(g.x-player.x)>-18)g.stun=2.5})}
+if(player.inv>0)player.inv-=dt;
+for(const g of guards){if(g.stun>0){g.stun-=dt;continue}g.x+=g.dir*75*dt;if(g.x<g.lo||g.x>g.hi)g.dir*=-1;if(hit(player,{x:g.x,y:g.y,w:28,h:32})&&player.inv<=0)hurt()}
+for(const s of seals){if(!s.got&&Math.abs(player.x+14-s.x)<32&&Math.abs(player.y+20-s.y)<42){s.got=true;score++}}
+if(player.x>world-170&&score===3){win=true;over=true;document.querySelector('#message').innerHTML='MISSION <span class="gold">COMPLETE</span><br><button onclick="location.reload()">PLAY AGAIN</button>'}
+if(player.x>world-170&&score<3)document.querySelector('#hint').textContent='The exit is sealed. Find all 3 seals!';
+else document.querySelector('#hint').textContent='Collect 3 seals. Reach the glowing exit.';
+}
+function hurt(){health--;player.inv=1.2;player.x=Math.max(20,player.x-100);player.vy=-220;if(health<=0){over=true;document.querySelector('#message').innerHTML='MISSION <span class="gold">FAILED</span><br><button onclick="location.reload()">TRY AGAIN</button>'}}
+function draw(){ctx.clearRect(0,0,W,H);let sx=W/960,sy=H/540;ctx.save();ctx.scale(sx,sy);let vw=960,vh=540;cam=Math.max(0,Math.min(world-vw,player.x-330));
+let grad=ctx.createLinearGradient(0,0,0,540);grad.addColorStop(0,'#0c1722');grad.addColorStop(1,'#182a37');ctx.fillStyle=grad;ctx.fillRect(0,0,960,540);
+// moon and distant skyline
+ctx.fillStyle='#d7e1e6';ctx.globalAlpha=.7;ctx.beginPath();ctx.arc(780,88,28,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;
+for(let i=0;i<22;i++){let x=((i*190-cam*.25)%2200+2200)%2200-200;let h=90+(i*37%130);ctx.fillStyle=i%2?'#142431':'#101e2a';ctx.fillRect(x,430-h,130,h);for(let j=0;j<5;j++){ctx.fillStyle='#71818a';ctx.globalAlpha=.12;ctx.fillRect(x+12+j*22,430-h+15,7,12);ctx.globalAlpha=1}}
+ctx.save();ctx.translate(-cam,0);
+// platforms
+for(const p of platforms){ctx.fillStyle='#263847';ctx.fillRect(p.x,p.y,p.w,110);ctx.fillStyle='#71818a';ctx.fillRect(p.x,p.y,p.w,5);ctx.fillStyle='#101923';for(let x=p.x+12;x<p.x+p.w-8;x+=38)ctx.fillRect(x,p.y+22,18,42);}
+// exit
+ctx.shadowBlur=24;ctx.shadowColor='#e8b85c';ctx.strokeStyle='#e8b85c';ctx.lineWidth=4;ctx.beginPath();ctx.arc(world-90,ground-50,35,0,Math.PI*2);ctx.stroke();ctx.shadowBlur=0;ctx.fillStyle='#e8b85c';ctx.font='bold 13px system-ui';ctx.fillText('EXIT',world-108,ground+2);
+// seals
+for(const s of seals)if(!s.got){ctx.save();ctx.translate(s.x,s.y);ctx.rotate(Math.PI/4);ctx.shadowBlur=16;ctx.shadowColor='#e9bd63';ctx.fillStyle='#e9bd63';ctx.fillRect(-10,-10,20,20);ctx.fillStyle='#fff1c7';ctx.fillRect(-4,-4,8,8);ctx.restore()}
+// guards
+for(const g of guards){if(g.stun>0){ctx.globalAlpha=.35;ctx.fillStyle='#89b6c7';ctx.fillRect(g.x,g.y,28,32);ctx.globalAlpha=1;continue}ctx.fillStyle='#10151b';ctx.fillRect(g.x+5,g.y+8,18,24);ctx.fillStyle='#a64e45';ctx.fillRect(g.x+3,g.y+4,22,8);ctx.fillStyle='#d6c4a5';ctx.fillRect(g.x+10,g.y,9,10);ctx.strokeStyle='#d2d9df';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(g.x+24,g.y+16);ctx.lineTo(g.x+34,g.y+32);ctx.stroke();}
+// player
+if(player.inv<=0||Math.floor(player.inv*12)%2===0){let x=player.x,y=player.y;ctx.fillStyle='#0a1016';ctx.fillRect(x+6,y+11,17,27);ctx.fillStyle='#202f3b';ctx.fillRect(x+2,y+7,24,12);ctx.fillStyle='#bfcbd2';ctx.fillRect(x+10,y+1,12,13);ctx.fillStyle='#b13e35';ctx.beginPath();ctx.moveTo(x+4,y+12);ctx.lineTo(x+14,y+19);ctx.lineTo(x+26,y+12);ctx.fill();ctx.fillStyle='#d5dfe5';ctx.fillRect(x+16,y+8,6,2);if(player.attack>0){ctx.strokeStyle='#dce8ee';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(x+14,y+22);ctx.lineTo(x+player.face*53,y+6);ctx.stroke();ctx.strokeStyle='#9fb4c3';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x+player.face*34,y+15,25,-1.1,1.1);ctx.stroke()}}
+ctx.restore();ctx.restore();
+document.querySelector('#score').textContent=score;document.querySelector('#health').textContent=health;
+}
+function loop(t){let dt=Math.min(.033,(t-last)/1000||0);last=t;update(dt);draw();requestAnimationFrame(loop)}requestAnimationFrame(loop);
+})();
+</script></body></html>
